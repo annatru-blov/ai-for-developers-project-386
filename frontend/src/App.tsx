@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router";
 import { Layout } from "./Layout.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { MessagePage } from "./pages/MessagePage.tsx";
+import { SlotCalendarPrototype } from "./pages/SlotCalendarPrototype.tsx";
 
 export default function App() {
   return (
@@ -18,6 +19,8 @@ export default function App() {
             />
           }
         />
+        {/* PROTOTYPE: slot calendar variants, throwaway. */}
+        <Route path="book/:eventTypeId" element={<SlotCalendarPrototype />} />
         {/* Stub until the admin screens are built. */}
         <Route
           path="admin"
