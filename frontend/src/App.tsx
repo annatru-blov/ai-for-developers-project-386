@@ -1,15 +1,43 @@
-import { Button, Container, Stack, Text, Title } from "@mantine/core";
+import { Route, Routes } from "react-router";
+import { Layout } from "./Layout.tsx";
+import { HomePage } from "./pages/HomePage.tsx";
+import { MessagePage } from "./pages/MessagePage.tsx";
 
 export default function App() {
   return (
-    <Container size="sm" py="xl">
-      <Stack gap="md" align="flex-start">
-        <Title order={1}>Calendar</Title>
-        <Text c="dimmed">
-          Забронируйте встречу за минуту: выберите тип события и удобное время.
-        </Text>
-        <Button color="orange">Записаться</Button>
-      </Stack>
-    </Container>
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
+        {/* Stub until the event type catalog is built. */}
+        <Route
+          path="book"
+          element={
+            <MessagePage
+              title="Каталог типов встреч"
+              description="Скоро здесь можно будет выбрать тип встречи"
+            />
+          }
+        />
+        {/* Stub until the admin screens are built. */}
+        <Route
+          path="admin"
+          element={
+            <MessagePage
+              title="Админка"
+              description="Скоро здесь можно будет создавать типы встреч и смотреть предстоящие бронирования"
+            />
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <MessagePage
+              title="Страница не найдена"
+              description="Такого адреса нет. Начните с главной страницы."
+            />
+          }
+        />
+      </Route>
+    </Routes>
   );
 }
