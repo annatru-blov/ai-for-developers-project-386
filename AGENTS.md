@@ -29,3 +29,17 @@ The toolchain is pinned in `mise.toml` (node, pnpm, hk, pitchfork). Run everythi
 - Steps in `hk.pkl` call `node_modules/.bin/<tool>`, not `pnpm exec`. `pnpm exec` silently reinstalls dependencies and rewrites `pnpm-lock.yaml` while hk holds the other changes in its stash, and that breaks the commit.
 - pnpm 12 blocks dependency build scripts. Allow a new one under `allowBuilds` in `pnpm-workspace.yaml`, or `pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS`.
 - Biome also formats Markdown and YAML. After editing docs or workflows, run `mise run format`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues for annatru-blov/ai-for-developers-project-386, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels are used as-is: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
