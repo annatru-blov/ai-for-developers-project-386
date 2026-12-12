@@ -7,7 +7,14 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/dist", "!pnpm-lock.yaml", "!.github/workflows/hexlet-check.yml"]
+    "includes": [
+      "**",
+      "!**/dist",
+      "!pnpm-lock.yaml",
+      "!.github/workflows/hexlet-check.yml",
+      "!.agents",
+      "!skills-lock.json"
+    ]
   },
   "formatter": {
     "enabled": true,
