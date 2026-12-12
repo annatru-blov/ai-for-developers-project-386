@@ -6,7 +6,7 @@ Booking service ("Calendar"), a simplified Cal.com. The scenario, booking rules 
 
 The toolchain is pinned in `mise.toml` (node, pnpm, hk, pitchfork). Run everything through mise:
 
-- `mise install` installs tools, then runs the `install` task (`pnpm install` and `hk install --mise`)
+- `mise run install` runs `pnpm install` and `hk install --mise`. Run it explicitly: `mise install` only triggers it through the `postinstall` hook when it actually installs a tool.
 - `mise run check` runs every check: Biome lint, `tsc`, Vitest, build. CI and the pre-push hook run the same command.
 - `mise run lint` and `mise run format` run Biome (check, or apply fixes)
 - `mise run typecheck`, `mise run test`, `mise run build`
@@ -26,3 +26,6 @@ The toolchain is pinned in `mise.toml` (node, pnpm, hk, pitchfork). Run everythi
 - Commits follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `ci:`, ...). The hk `commit-msg` hook enforces this.
 - Never modify `.github/workflows/hexlet-check.yml`. It is excluded from Biome on purpose.
 - Data lives in process memory. A restart resets it.
+- Steps in `hk.pkl` call `node_modules/.bin/<tool>`, not `pnpm exec`. `pnpm exec` silently reinstalls dependencies and rewrites `pnpm-lock.yaml` while hk holds the other changes in its stash, and that breaks the commit.
+- pnpm 12 blocks dependency build scripts. Allow a new one under `allowBuilds` in `pnpm-workspace.yaml`, or `pnpm install` fails with `ERR_PNPM_IGNORED_BUILDS`.
+- Biome also formats Markdown and YAML. After editing docs or workflows, run `mise run format`.
