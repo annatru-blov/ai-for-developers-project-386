@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Booking service ("Calendar"), a simplified Cal.com. The scenario, booking rules and API plan are in README.md.
+Booking service ("Календарь звонков"), a simplified Cal.com. The scenario, booking rules and API plan are in README.md.
 
 ## Commands
 
@@ -10,7 +10,7 @@ The toolchain is pinned in `mise.toml` (node, pnpm, hk, pitchfork). Run everythi
 - `mise run check` runs every check: Biome lint, `tsc`, Vitest, build. CI and the pre-push hook run the same command.
 - `mise run lint` and `mise run format` run Biome (check, or apply fixes)
 - `mise run typecheck`, `mise run test`, `mise run build`
-- one test: `pnpm --filter backend exec vitest run test/smoke.test.ts -t "<name>"`
+- one test: `pnpm --filter backend exec vitest run test/smoke.test.ts -t "<name>"` (frontend: `pnpm --filter frontend exec vitest run src/App.test.tsx -t "<name>"`)
 - dev servers, in the foreground: `mise run dev:backend` (port 3000), `mise run dev:frontend` (port 5173)
 - dev servers, in the background: `mise daemons start backend frontend`, `mise daemons ls`, `mise daemons logs <name>`, `mise daemons stop <name>`
 
