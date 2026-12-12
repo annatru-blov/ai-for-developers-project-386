@@ -1,6 +1,5 @@
 # Календарь звонков
 
-
 [![hexlet-check](https://github.com/annatru-blov/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/annatru-blov/ai-for-developers-project-386/actions)
 
 Разработайте совместно с ИИ сервис для бронирования календаря
@@ -27,10 +26,12 @@
 ## Обязательные функции
 
 **Владелец** (один, задан заранее, без входа в систему):
+
 - создание и просмотр типов встреч (название, описание, длительность в минутах);
 - просмотр списка предстоящих встреч всех типов.
 
 **Гость** (без регистрации):
+
 - просмотр списка типов встреч;
 - просмотр свободных и занятых слотов выбранного типа на 14 дней вперёд;
 - бронирование свободного слота.
@@ -53,14 +54,14 @@
 - Бэкенд на Fastify реализуется по контракту: типы запросов и ответов берутся из OpenAPI (`openapi-typescript`), соответствие контракту проверяется тестами (Vitest + `fastify.inject`).
 - Черновой набор эндпоинтов:
 
-| Метод | Путь | Назначение |
-|-------|------|------------|
-| `GET` | `/event-types` | список типов встреч |
-| `POST` | `/event-types` | создание типа встречи (владелец) |
-| `GET` | `/event-types/{id}` | тип встречи |
-| `GET` | `/event-types/{id}/slots` | слоты на 14 дней со статусом свободен/занят |
-| `POST` | `/bookings` | бронирование слота (`409` при пересечении) |
-| `GET` | `/bookings` | предстоящие встречи всех типов (владелец) |
+| Метод  | Путь                      | Назначение                                  |
+| ------ | ------------------------- | ------------------------------------------- |
+| `GET`  | `/event-types`            | список типов встреч                         |
+| `POST` | `/event-types`            | создание типа встречи (владелец)            |
+| `GET`  | `/event-types/{id}`       | тип встречи                                 |
+| `GET`  | `/event-types/{id}/slots` | слоты на 14 дней со статусом свободен/занят |
+| `POST` | `/bookings`               | бронирование слота (`409` при пересечении)  |
+| `GET`  | `/bookings`               | предстоящие встречи всех типов (владелец)   |
 
 ## Стек
 
@@ -68,19 +69,30 @@
 - Backend: Node.js, TypeScript, Fastify
 - Frontend: React, Vite, TypeScript, SDK из `@hey-api/openapi-ts`
 - Тесты: Vitest
+- Линтер и форматтер: Biome; git-хуки: hk
+- Окружение и задачи: [mise](https://mise.jdx.dev) (версии зафиксированы в `mise.toml`)
 
 ## Установка
 
-<!-- Появится на следующих шагах: зависимости, переменные окружения -->
+Нужен только [mise](https://mise.jdx.dev/getting-started.html): остальные инструменты (Node.js, pnpm, hk, pitchfork) он ставит сам.
 
 ```bash
 git clone https://github.com/annatru-blov/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
+mise trust
+mise install   # инструменты + pnpm install + git-хуки
 ```
 
 ## Использование
 
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+```bash
+mise run dev:backend    # API на http://localhost:3000 (GET /health)
+mise run dev:frontend   # интерфейс на http://localhost:5173
+mise run check          # линтер, проверка типов, тесты, сборка — то же, что в CI
+```
+
+Серверы можно запустить в фоне: `mise daemons start backend frontend` (остановка — `mise daemons stop <имя>`).
+Правила для агентов и формат коммитов — в [AGENTS.md](AGENTS.md).
 
 ---
 
