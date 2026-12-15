@@ -1,5 +1,6 @@
 import { Route, Routes } from "react-router";
 import { Layout } from "./Layout.tsx";
+import { CatalogPage } from "./pages/CatalogPage.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { MessagePage } from "./pages/MessagePage.tsx";
 
@@ -8,16 +9,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
-        {/* Stub until the event type catalog is built. */}
-        <Route
-          path="book"
-          element={
-            <MessagePage
-              title="Каталог типов встреч"
-              description="Скоро здесь можно будет выбрать тип встречи"
-            />
-          }
-        />
+        <Route path="book" element={<CatalogPage />} />
         {/* Stub until the admin screens are built. */}
         <Route
           path="admin"
