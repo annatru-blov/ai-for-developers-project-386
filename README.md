@@ -93,6 +93,8 @@ mise run generate       # перегенерировать OpenAPI, SDK и ти�
 mise run check          # сгенерированный код, линтер, проверка типов, тесты, сборка — то же, что в CI
 ```
 
+После запуска данных нет: создайте тип встречи в http://localhost:5173/admin, затем запишитесь на него в http://localhost:5173/book.
+
 Серверы можно запустить в фоне: `mise daemons start backend frontend` (остановка — `mise daemons stop <имя>`).
 Правила для агентов и формат коммитов — в [AGENTS.md](AGENTS.md).
 
