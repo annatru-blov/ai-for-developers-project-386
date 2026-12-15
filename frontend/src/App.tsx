@@ -5,6 +5,7 @@ import { AdminPage } from "./pages/AdminPage.tsx";
 import { CatalogPage } from "./pages/CatalogPage.tsx";
 import { HomePage } from "./pages/HomePage.tsx";
 import { MessagePage } from "./pages/MessagePage.tsx";
+import { SlotCalendarPage } from "./pages/SlotCalendarPage.tsx";
 
 export default function App() {
   return (
@@ -14,6 +15,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="book" element={<CatalogPage />} />
+          <Route path="book/:eventTypeId" element={<SlotCalendarPage />} />
           <Route path="admin" element={<AdminPage />} />
           <Route
             path="*"
