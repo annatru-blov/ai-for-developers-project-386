@@ -11,6 +11,7 @@
       "**",
       "!**/dist",
       "!pnpm-lock.yaml",
+      "!**/CHANGELOG.md",
       "!.github/workflows/hexlet-check.yml",
       "!.agents",
       "!.claude/skills",
