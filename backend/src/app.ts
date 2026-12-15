@@ -1,7 +1,7 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { components, operations } from "./api/schema.gen.ts";
-import { buildSlotCalendar } from "./slots.ts";
-import { createMemoryStore, type EventType, type Store } from "./store.ts";
+import { buildSlotCalendar, isOfferedStart } from "./slots.ts";
+import { type Booking, createMemoryStore, type EventType, type Store } from "./store.ts";
 import { ajvOptions, contractSchema, registerValidation, trimStrings } from "./validation.ts";
 
 type ListEventTypesResponse =
@@ -9,6 +9,9 @@ type ListEventTypesResponse =
 type EventTypeNotFoundError = components["schemas"]["EventTypeNotFoundError"];
 type CreateEventTypeBody =
   operations["createEventType"]["requestBody"]["content"]["application/json"];
+type SlotNotOfferedError = components["schemas"]["SlotNotOfferedError"];
+type SlotConflictError = components["schemas"]["SlotConflictError"];
+type CreateBookingBody = operations["createBooking"]["requestBody"]["content"]["application/json"];
 
 export type AppOptions = FastifyServerOptions & {
   /** The clock: current time in milliseconds since the epoch. Tests pass a frozen one. */
@@ -70,10 +73,57 @@ export function buildApp({
     return buildSlotCalendar(eventType.durationMinutes, bookings, now());
   });
 
+  app.post<{ Body: CreateBookingBody }>(
+    "/bookings",
+    {
+      schema: { body: contractSchema("CreateBooking") },
+      preValidation: async (request) => {
+        request.body = trimStrings(request.body) as CreateBookingBody;
+      },
+    },
+    async (request, reply) => {
+      const { eventTypeId, startsAt, guestName, guestEmail, note = "" } = request.body;
+      const eventType = store.findEventType(eventTypeId);
+      if (eventType === undefined) return reply.code(404).send(eventTypeNotFound);
+      const start = Date.parse(startsAt);
+      if (!isOfferedStart(start, eventType.durationMinutes, now())) {
+        return reply.code(400).send(slotNotOffered);
+      }
+      if (start <= now()) return reply.code(409).send(slotPassed);
+      const booking: Booking = {
+        id: crypto.randomUUID(),
+        eventTypeId,
+        startsAt: new Date(start).toISOString(),
+        endsAt: new Date(start + eventType.durationMinutes * 60_000).toISOString(),
+        guestName,
+        guestEmail,
+        note,
+        createdAt: new Date(now()).toISOString(),
+      };
+      if (!store.addBookingIfFree(booking)) return reply.code(409).send(slotTaken);
+      return reply.code(201).send(booking);
+    },
+  );
+
   return app;
 }
 
 const eventTypeNotFound: EventTypeNotFoundError = {
   code: "event_type_not_found",
   message: "Event type not found",
+};
+
+const slotNotOffered: SlotNotOfferedError = {
+  code: "slot_not_offered",
+  message: "The start is not a slot the calendar offers",
+};
+
+const slotPassed: SlotConflictError = {
+  code: "slot_passed",
+  message: "The slot has already started",
+};
+
+const slotTaken: SlotConflictError = {
+  code: "slot_taken",
+  message: "The slot overlaps an existing booking",
 };

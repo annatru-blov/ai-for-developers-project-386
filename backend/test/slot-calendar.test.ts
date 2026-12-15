@@ -171,7 +171,9 @@ describe("GET /event-types/{id}/slots", () => {
         const other = eventType(15);
         store.addEventType(other);
         // 10:00–10:15 МСК on Tuesday.
-        store.addBooking(booking(other.id, "2026-12-15T07:00:00.000Z", "2026-12-15T07:15:00.000Z"));
+        store.addBookingIfFree(
+          booking(other.id, "2026-12-15T07:00:00.000Z", "2026-12-15T07:15:00.000Z"),
+        );
       },
     });
 
