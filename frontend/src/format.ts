@@ -7,8 +7,11 @@ export function formatDuration(minutes: number): string {
   return `${hours} ч ${rest} мин`;
 }
 
+/** The owner's time zone: every slot and booking is shown in it, whatever the browser's zone. */
+export const ownerTimeZone = "Europe/Moscow";
+
 const ownerTime = new Intl.DateTimeFormat("ru-RU", {
-  timeZone: "Europe/Moscow",
+  timeZone: ownerTimeZone,
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
@@ -32,7 +35,7 @@ export function formatDay(date: string): string {
 }
 
 const ownerDay = new Intl.DateTimeFormat("ru-RU", {
-  timeZone: "Europe/Moscow",
+  timeZone: ownerTimeZone,
   weekday: "long",
   day: "numeric",
   month: "long",
@@ -44,7 +47,7 @@ export function formatSlot(startsAt: string, endsAt: string): string {
 }
 
 const shortOwnerDay = new Intl.DateTimeFormat("ru-RU", {
-  timeZone: "Europe/Moscow",
+  timeZone: ownerTimeZone,
   weekday: "short",
   day: "numeric",
   month: "short",

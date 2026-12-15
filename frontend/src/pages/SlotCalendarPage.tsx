@@ -33,7 +33,7 @@ import {
   type SlotGone,
 } from "../components/BookingForm.tsx";
 import { LoadErrorAlert } from "../components/LoadErrorAlert.tsx";
-import { formatDay, formatDuration, formatSlot, formatTime } from "../format.ts";
+import { formatDay, formatDuration, formatSlot, formatTime, ownerTimeZone } from "../format.ts";
 import { unwrap } from "../load-api.ts";
 import { useLoad } from "../useLoad.ts";
 
@@ -134,7 +134,11 @@ export function SlotCalendarPage() {
           <SimpleGrid cols={{ base: 1, md: 3 }} spacing={0} verticalSpacing={0}>
             <Column>
               {found !== undefined ? (
-                <EventTypeInfo eventType={found} chosenSlot={chosenSlot} />
+                <EventTypeInfo
+                  eventType={found}
+                  chosenSlot={chosenSlot}
+                  timeZone={calendar.status === "success" ? calendar.data.timeZone : ownerTimeZone}
+                />
               ) : (
                 <InfoSkeleton />
               )}
@@ -228,7 +232,16 @@ function SlotGoneAlert({ children }: { children: ReactNode }) {
   );
 }
 
-function EventTypeInfo({ eventType, chosenSlot }: { eventType: EventType; chosenSlot?: Slot }) {
+function EventTypeInfo({
+  eventType,
+  chosenSlot,
+  timeZone,
+}: {
+  eventType: EventType;
+  chosenSlot?: Slot;
+  /** The zone the slot calendar answered with; the owner's zone until it loads. */
+  timeZone: string;
+}) {
   return (
     <Stack gap="sm">
       <Title order={1} size="h3">
@@ -243,7 +256,7 @@ function EventTypeInfo({ eventType, chosenSlot }: { eventType: EventType; chosen
       {chosenSlot !== undefined && (
         <Text fw={500}>{formatSlot(chosenSlot.startsAt, chosenSlot.endsAt)}</Text>
       )}
-      <Text size="sm">Europe/Moscow (МСК, UTC+3)</Text>
+      <Text size="sm">{timeZone} (МСК, UTC+3)</Text>
       <Text size="xs" c="dimmed">
         Запись открыта на 14 дней вперёд
       </Text>
