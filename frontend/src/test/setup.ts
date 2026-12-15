@@ -18,6 +18,13 @@ Object.defineProperty(window, "matchMedia", {
   }),
 });
 
+// Mantine's Table.ScrollContainer and autosize Textarea observe sizes; jsdom has no ResizeObserver.
+window.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 
 afterEach(() => {

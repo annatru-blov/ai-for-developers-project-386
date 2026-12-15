@@ -38,6 +38,7 @@ describe("Главная", () => {
 
 describe("Шапка", () => {
   test("ссылка «Админка» открывает админку", async () => {
+    server.use(http.get("/api/event-types", () => HttpResponse.json([])));
     const { user } = renderAppAt("/");
 
     await user.click(header().getByRole("link", { name: "Админка" }));
