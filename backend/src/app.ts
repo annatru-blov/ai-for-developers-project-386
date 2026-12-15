@@ -1,9 +1,12 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { operations } from "./api/schema.gen.ts";
-import { createMemoryStore, type Store } from "./store.ts";
+import { createMemoryStore, type EventType, type Store } from "./store.ts";
+import { ajvOptions, contractSchema, registerValidation, trimStrings } from "./validation.ts";
 
 type ListEventTypesResponse =
   operations["listEventTypes"]["responses"][200]["content"]["application/json"];
+type CreateEventTypeBody =
+  operations["createEventType"]["requestBody"]["content"]["application/json"];
 
 export type AppOptions = FastifyServerOptions & {
   /** The clock: current time in milliseconds since the epoch. Tests pass a frozen one. */
@@ -16,7 +19,8 @@ export function buildApp({
   store = createMemoryStore(),
   ...opts
 }: AppOptions = {}) {
-  const app = Fastify(opts);
+  const app = Fastify({ ...opts, ajv: ajvOptions });
+  registerValidation(app);
 
   app.get("/health", async () => ({ status: "ok" }));
 
@@ -24,6 +28,28 @@ export function buildApp({
     "/event-types",
     async (): Promise<ListEventTypesResponse> =>
       store.listEventTypes().sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
+  );
+
+  app.post<{ Body: CreateEventTypeBody }>(
+    "/event-types",
+    {
+      schema: { body: contractSchema("CreateEventType") },
+      preValidation: async (request) => {
+        request.body = trimStrings(request.body) as CreateEventTypeBody;
+      },
+    },
+    async (request, reply) => {
+      const { title, description = "", durationMinutes } = request.body;
+      const eventType: EventType = {
+        id: crypto.randomUUID(),
+        title,
+        description,
+        durationMinutes,
+        createdAt: new Date(now()).toISOString(),
+      };
+      store.addEventType(eventType);
+      return reply.code(201).send(eventType);
+    },
   );
 
   return app;
