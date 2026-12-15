@@ -59,7 +59,7 @@ export function trimStrings(body: unknown) {
 }
 
 function validationError(fields: FieldError[]): ValidationError {
-  return { code: "validation_error", message: "Проверьте данные запроса", fields };
+  return { code: "validation_error", message: "The request body is invalid", fields };
 }
 
 type AjvError = NonNullable<FastifyError["validation"]>[number];
@@ -82,26 +82,25 @@ function fieldError(error: AjvError): FieldError[] {
   return [{ field, message: fieldMessage(error) }];
 }
 
+/** Developer-facing English; the frontend picks its own texts by `code` and `field`. */
 function fieldMessage({ keyword, params, message }: AjvError): string {
   const limit = Number(params.limit);
   switch (keyword) {
     case "required":
-      return "Обязательное поле";
+      return "is required";
     case "minLength":
-      return limit === 1 ? "Обязательное поле" : `Не короче ${limit} символов`;
+      return limit === 1 ? "must not be empty" : `must be at least ${limit} characters`;
     case "maxLength":
-      return `Не длиннее ${limit} символов`;
+      return `must be at most ${limit} characters`;
     case "minimum":
-      return `Не меньше ${limit}`;
+      return `must be at least ${limit}`;
     case "maximum":
-      return `Не больше ${limit}`;
+      return `must be at most ${limit}`;
     case "type":
-      return params.type === "integer"
-        ? "Должно быть целым числом"
-        : `Неверный тип: ${params.type}`;
+      return `must be ${params.type}`;
     case "format":
-      return params.format === "email" ? "Неверный формат email" : "Неверный формат";
+      return `must be a valid ${params.format}`;
     default:
-      return message ?? "Неверное значение";
+      return message ?? "is invalid";
   }
 }

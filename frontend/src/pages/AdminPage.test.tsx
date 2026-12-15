@@ -388,8 +388,8 @@ describe("Админка: создание типа встречи", () => {
         HttpResponse.json(
           {
             code: "validation_error",
-            message: "Проверьте данные запроса",
-            fields: [{ field: "title", message: "Не длиннее 100 символов" }],
+            message: "The request body is invalid",
+            fields: [{ field: "title", message: "must be at most 100 characters" }],
           },
           { status: 400 },
         ),
@@ -402,7 +402,8 @@ describe("Админка: создание типа встречи", () => {
     await user.type(dialog.getByRole("textbox", { name: "Длительность, мин" }), "30");
     await user.click(dialog.getByRole("button", { name: "Создать" }));
 
-    expect(await dialog.findByText("Не длиннее 100 символов")).toBeInTheDocument();
+    expect(await dialog.findByText("Проверьте название")).toBeInTheDocument();
+    expect(dialog.queryByText("must be at most 100 characters")).not.toBeInTheDocument();
     expect(dialog.getByRole("textbox", { name: "Название" })).toHaveAttribute(
       "aria-invalid",
       "true",

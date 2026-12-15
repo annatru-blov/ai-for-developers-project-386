@@ -322,8 +322,8 @@ describe("Бронирование", () => {
         HttpResponse.json(
           {
             code: "validation_error",
-            message: "Проверьте данные запроса",
-            fields: [{ field: "guestEmail", message: "Неверный формат email" }],
+            message: "The request body is invalid",
+            fields: [{ field: "guestEmail", message: "must be a valid email" }],
           },
           { status: 400 },
         ),
@@ -344,7 +344,7 @@ describe("Бронирование", () => {
     server.use(
       http.post("/api/bookings", () =>
         HttpResponse.json(
-          { code: "validation_error", message: "Проверьте данные запроса", fields: [] },
+          { code: "validation_error", message: "The request body is invalid", fields: [] },
           { status: 400 },
         ),
       ),

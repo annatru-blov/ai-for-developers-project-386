@@ -78,22 +78,43 @@ describe("POST /event-types", () => {
   });
 
   it.each([
-    ["missing title", { durationMinutes: 30 }, "title"],
-    ["empty title", { title: "", durationMinutes: 30 }, "title"],
-    ["title of only spaces", { title: "   ", durationMinutes: 30 }, "title"],
-    ["title over 100", { title: "x".repeat(101), durationMinutes: 30 }, "title"],
-    ["title not a string", { title: 42, durationMinutes: 30 }, "title"],
+    ["missing title", { durationMinutes: 30 }, "title", "is required"],
+    ["empty title", { title: "", durationMinutes: 30 }, "title", "must not be empty"],
+    ["title of only spaces", { title: "   ", durationMinutes: 30 }, "title", "must not be empty"],
+    [
+      "title over 100",
+      { title: "x".repeat(101), durationMinutes: 30 },
+      "title",
+      "must be at most 100 characters",
+    ],
+    ["title not a string", { title: 42, durationMinutes: 30 }, "title", "must be string"],
     [
       "description over 500",
       { title: "x", description: "y".repeat(501), durationMinutes: 30 },
       "description",
+      "must be at most 500 characters",
     ],
-    ["missing duration", { title: "x" }, "durationMinutes"],
-    ["duration 0", { title: "x", durationMinutes: 0 }, "durationMinutes"],
-    ["duration 541", { title: "x", durationMinutes: 541 }, "durationMinutes"],
-    ["fractional duration", { title: "x", durationMinutes: 1.5 }, "durationMinutes"],
-    ["duration as a string", { title: "x", durationMinutes: "30" }, "durationMinutes"],
-  ])("rejects %s with 400 validation_error", async (_name, body, field) => {
+    ["missing duration", { title: "x" }, "durationMinutes", "is required"],
+    ["duration 0", { title: "x", durationMinutes: 0 }, "durationMinutes", "must be at least 1"],
+    [
+      "duration 541",
+      { title: "x", durationMinutes: 541 },
+      "durationMinutes",
+      "must be at most 540",
+    ],
+    [
+      "fractional duration",
+      { title: "x", durationMinutes: 1.5 },
+      "durationMinutes",
+      "must be integer",
+    ],
+    [
+      "duration as a string",
+      { title: "x", durationMinutes: "30" },
+      "durationMinutes",
+      "must be integer",
+    ],
+  ])("rejects %s with 400 validation_error", async (_name, body, field, message) => {
     const app = buildApp({ now, store: createMemoryStore() });
 
     const res = await post(body, app);
@@ -101,8 +122,8 @@ describe("POST /event-types", () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({
       code: "validation_error",
-      message: expect.any(String),
-      fields: [{ field, message: expect.any(String) }],
+      message: "The request body is invalid",
+      fields: [{ field, message }],
     });
     const list = await app.inject({ method: "GET", url: "/event-types" });
     expect(list.json()).toEqual([]);
@@ -133,7 +154,7 @@ describe("POST /event-types", () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({
       code: "validation_error",
-      message: expect.any(String),
+      message: "The request body is invalid",
       fields: [],
     });
   });
@@ -151,7 +172,7 @@ describe("POST /event-types", () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({
       code: "validation_error",
-      message: expect.any(String),
+      message: "The request body is invalid",
       fields: [],
     });
   });

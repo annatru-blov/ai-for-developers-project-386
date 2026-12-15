@@ -97,21 +97,47 @@ describe("POST /bookings", () => {
   });
 
   it.each([
-    ["no guest name", { guestName: undefined }, "guestName"],
-    ["a blank guest name", { guestName: "   " }, "guestName"],
-    ["a guest name over 100 characters", { guestName: "а".repeat(101) }, "guestName"],
-    ["no email", { guestEmail: undefined }, "guestEmail"],
-    ["an email without @", { guestEmail: "anna.example.com" }, "guestEmail"],
+    ["no guest name", { guestName: undefined }, "guestName", "is required"],
+    ["a blank guest name", { guestName: "   " }, "guestName", "must not be empty"],
+    [
+      "a guest name over 100 characters",
+      { guestName: "а".repeat(101) },
+      "guestName",
+      "must be at most 100 characters",
+    ],
+    ["no email", { guestEmail: undefined }, "guestEmail", "is required"],
+    [
+      "an email without @",
+      { guestEmail: "anna.example.com" },
+      "guestEmail",
+      "must be a valid email",
+    ],
     [
       "an email over 254 characters",
       { guestEmail: `${"a".repeat(243)}@example.com` },
       "guestEmail",
+      "must be at most 254 characters",
     ],
-    ["a note over 500 characters", { note: "з".repeat(501) }, "note"],
-    ["an eventTypeId that is not a UUID", { eventTypeId: "not-a-uuid" }, "eventTypeId"],
-    ["no startsAt", { startsAt: undefined }, "startsAt"],
-    ["a startsAt that is not a date-time", { startsAt: "завтра в 10" }, "startsAt"],
-  ])("answers 400 validation_error for %s", async (_, body, field) => {
+    [
+      "a note over 500 characters",
+      { note: "з".repeat(501) },
+      "note",
+      "must be at most 500 characters",
+    ],
+    [
+      "an eventTypeId that is not a UUID",
+      { eventTypeId: "not-a-uuid" },
+      "eventTypeId",
+      "must be a valid uuid",
+    ],
+    ["no startsAt", { startsAt: undefined }, "startsAt", "is required"],
+    [
+      "a startsAt that is not a date-time",
+      { startsAt: "завтра в 10" },
+      "startsAt",
+      "must be a valid date-time",
+    ],
+  ])("answers 400 validation_error for %s", async (_, body, field, message) => {
     const { book } = setup();
 
     const res = await book({ startsAt: "2026-12-15T07:00:00.000Z", ...body });
@@ -119,8 +145,8 @@ describe("POST /bookings", () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({
       code: "validation_error",
-      message: expect.any(String),
-      fields: [{ field, message: expect.any(String) }],
+      message: "The request body is invalid",
+      fields: [{ field, message }],
     });
   });
 
@@ -137,7 +163,7 @@ describe("POST /bookings", () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({
       code: "validation_error",
-      message: expect.any(String),
+      message: "The request body is invalid",
       fields: [],
     });
   });

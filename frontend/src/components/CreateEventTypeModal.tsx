@@ -31,6 +31,17 @@ function validate(values: Values): Errors {
   return errors;
 }
 
+/** Text for a field the server rejected: the client's own message, or a general one. */
+function serverFieldMessage(field: Field, values: Values): string {
+  const own = validate(values)[field];
+  if (own !== undefined) return own;
+  return {
+    title: "Проверьте название",
+    description: "Не длиннее 500 символов",
+    durationMinutes: "От 1 до 540 минут",
+  }[field];
+}
+
 function isDuration(value: number | string): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 540;
 }
@@ -99,8 +110,10 @@ export function CreateEventTypeModal({ opened, onClose, onCreated }: Props) {
     }
     const serverErrors: Errors = {};
     if (error?.code === "validation_error") {
-      for (const { field, message } of error.fields) {
-        if (fieldOrder.includes(field as Field)) serverErrors[field as Field] = message;
+      for (const { field } of error.fields) {
+        if (fieldOrder.includes(field as Field)) {
+          serverErrors[field as Field] = serverFieldMessage(field as Field, values);
+        }
       }
     }
     if (Object.keys(serverErrors).length > 0) {
