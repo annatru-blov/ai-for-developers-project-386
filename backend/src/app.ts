@@ -1,10 +1,11 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
-import type { operations } from "./api/schema.gen.ts";
+import type { components, operations } from "./api/schema.gen.ts";
 import { createMemoryStore, type EventType, type Store } from "./store.ts";
 import { ajvOptions, contractSchema, registerValidation, trimStrings } from "./validation.ts";
 
 type ListEventTypesResponse =
   operations["listEventTypes"]["responses"][200]["content"]["application/json"];
+type EventTypeNotFoundError = components["schemas"]["EventTypeNotFoundError"];
 type CreateEventTypeBody =
   operations["createEventType"]["requestBody"]["content"]["application/json"];
 
@@ -52,5 +53,16 @@ export function buildApp({
     },
   );
 
+  app.get<{ Params: { id: string } }>("/event-types/:id", async (request, reply) => {
+    const eventType = store.findEventType(request.params.id);
+    if (eventType === undefined) return reply.code(404).send(eventTypeNotFound);
+    return eventType;
+  });
+
   return app;
 }
+
+const eventTypeNotFound: EventTypeNotFoundError = {
+  code: "event_type_not_found",
+  message: "Event type not found",
+};

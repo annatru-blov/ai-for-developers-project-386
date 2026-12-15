@@ -7,6 +7,7 @@ export type Store = {
   addEventType(eventType: EventType): void;
   /** Event types in insertion order. */
   listEventTypes(): EventType[];
+  findEventType(id: string): EventType | undefined;
 };
 
 export function createMemoryStore(): Store {
@@ -18,6 +19,9 @@ export function createMemoryStore(): Store {
     },
     listEventTypes() {
       return [...eventTypes];
+    },
+    findEventType(id) {
+      return eventTypes.find((eventType) => eventType.id === id);
     },
   };
 }
