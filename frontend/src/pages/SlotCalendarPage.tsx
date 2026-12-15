@@ -1,5 +1,6 @@
 import "dayjs/locale/ru";
 import {
+  Alert,
   Anchor,
   Box,
   Button,
@@ -17,14 +18,22 @@ import { useDocumentTitle, useMediaQuery } from "@mantine/hooks";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import {
+  type Booking,
   type EventType,
   getEventType,
   getSlotCalendar,
+  type Slot,
   type SlotCalendar,
   type SlotDay,
 } from "../api/index.ts";
+import {
+  BookingForm,
+  type BookingValues,
+  emptyBookingValues,
+  type SlotGone,
+} from "../components/BookingForm.tsx";
 import { LoadErrorAlert } from "../components/LoadErrorAlert.tsx";
-import { formatDay, formatDuration, formatTime } from "../format.ts";
+import { formatDay, formatDuration, formatSlot, formatTime } from "../format.ts";
 import { useLoad } from "../useLoad.ts";
 
 type EventTypeResult = { found: true; eventType: EventType } | { found: false };
@@ -54,21 +63,73 @@ const hasFreeSlots = (day: SlotDay) => day.slots.some((slot) => slot.status === 
 const wideScreen = "(min-width: 62em)";
 const columnBorder = { borderColor: "var(--mantine-color-gray-2)" };
 
-/** Календарь слотов: the guest picks a date of the booking window and a free slot. */
+const slotGoneMessages: Record<SlotGone, string> = {
+  slot_taken: "Это время только что заняли. Выберите другое.",
+  slot_passed: "Это время уже прошло. Выберите другое.",
+  slot_not_offered: "Это время больше недоступно. Выберите другое.",
+};
+
+/** The guest's choice in the calendar: the day shown and the chosen start on it. */
+type Choice = { date?: string; start: string | null };
+
+/**
+ * Календарь слотов: the guest picks a date of the booking window and a free slot, fills in the
+ * booking form in place of columns 2–3 and gets the booking confirmation, all on one URL.
+ */
 export function SlotCalendarPage() {
   const { eventTypeId = "" } = useParams();
   const eventType = useLoad(useCallback(() => loadEventType(eventTypeId), [eventTypeId]));
   const calendar = useLoad(useCallback(() => loadSlotCalendar(eventTypeId), [eventTypeId]));
 
+  const [choice, setChoice] = useState<Choice>({ start: null });
+  const [formOpen, setFormOpen] = useState(false);
+  const [values, setValues] = useState<BookingValues>(emptyBookingValues);
+  const [slotGone, setSlotGone] = useState<SlotGone | null>(null);
+  const [focusChosen, setFocusChosen] = useState(false);
+  const [booking, setBooking] = useState<Booking | null>(null);
+  const [goneOnSubmit, setGoneOnSubmit] = useState(false);
+
+  const found =
+    eventType.status === "success" && eventType.data.found ? eventType.data.eventType : undefined;
+  const notFound = goneOnSubmit || (eventType.status === "success" && !eventType.data.found);
+
   useDocumentTitle(
-    eventType.status !== "success"
-      ? "Календарь звонков"
-      : eventType.data.found
-        ? `${eventType.data.eventType.title} — Календарь звонков`
-        : "Тип встречи не найден — Календарь звонков",
+    notFound
+      ? "Тип встречи не найден — Календарь звонков"
+      : booking !== null
+        ? "Вы записаны — Календарь звонков"
+        : found !== undefined
+          ? `${found.title} — Календарь звонков`
+          : "Календарь звонков",
   );
 
-  if (eventType.status === "success" && !eventType.data.found) return <EventTypeNotFound />;
+  if (notFound) return <EventTypeNotFound />;
+  if (booking !== null && found !== undefined) {
+    return <BookingConfirmation booking={booking} eventType={found} />;
+  }
+
+  const chosenSlot =
+    formOpen && calendar.status === "success"
+      ? calendar.data.days
+          .find((day) => day.date === choice.date)
+          ?.slots.find((slot) => slot.startsAt === choice.start)
+      : undefined;
+
+  const backToCalendar = () => {
+    setFormOpen(false);
+    setFocusChosen(true);
+  };
+
+  const returnAfterSlotGone = (reason: SlotGone) => {
+    setFormOpen(false);
+    setChoice((current) => ({ ...current, start: null }));
+    setSlotGone(reason);
+    calendar.retry();
+  };
+
+  const slotGoneAlert = slotGone !== null && (
+    <SlotGoneAlert key={slotGone}>{slotGoneMessages[slotGone]}</SlotGoneAlert>
+  );
 
   return (
     <Container size="lg" py="xl">
@@ -78,18 +139,46 @@ export function SlotCalendarPage() {
         <Paper withBorder radius="lg">
           <SimpleGrid cols={{ base: 1, md: 3 }} spacing={0} verticalSpacing={0}>
             <Column>
-              {eventType.status === "success" && eventType.data.found ? (
-                <EventTypeInfo eventType={eventType.data.eventType} />
+              {found !== undefined ? (
+                <EventTypeInfo eventType={found} chosenSlot={chosenSlot} />
               ) : (
                 <InfoSkeleton />
               )}
             </Column>
-            {calendar.status === "success" && eventType.status === "success" ? (
-              <DayAndSlots calendar={calendar.data} />
+            {found !== undefined && chosenSlot !== undefined ? (
+              <FormColumn>
+                <BookingForm
+                  eventTypeId={found.id}
+                  slot={chosenSlot}
+                  values={values}
+                  onChange={setValues}
+                  onBack={backToCalendar}
+                  onBooked={setBooking}
+                  onSlotGone={returnAfterSlotGone}
+                  onEventTypeNotFound={() => setGoneOnSubmit(true)}
+                />
+              </FormColumn>
+            ) : calendar.status === "success" && eventType.status === "success" ? (
+              <DayAndSlots
+                calendar={calendar.data}
+                choice={choice}
+                onChoose={(next) => {
+                  setChoice(next);
+                  setFocusChosen(false);
+                }}
+                onContinue={(date) => {
+                  setChoice((current) => ({ ...current, date }));
+                  setSlotGone(null);
+                  setFormOpen(true);
+                }}
+                focusChosen={focusChosen}
+                notice={slotGoneAlert}
+              />
             ) : (
               <>
                 <Column>{calendar.status !== "error" && <Skeleton height={280} />}</Column>
                 <Column last>
+                  {slotGoneAlert}
                   {calendar.status === "error" ? (
                     <LoadErrorAlert onRetry={calendar.retry} />
                   ) : (
@@ -124,7 +213,28 @@ function Column({ children, last = false }: { children: ReactNode; last?: boolea
   );
 }
 
-function EventTypeInfo({ eventType }: { eventType: EventType }) {
+/** Columns 2 and 3 together, for the booking form. */
+function FormColumn({ children }: { children: ReactNode }) {
+  const wide = useMediaQuery(wideScreen);
+  return (
+    <Box p="lg" miw={0} style={wide ? { gridColumn: "span 2" } : undefined}>
+      {children}
+    </Box>
+  );
+}
+
+/** The message after the chosen slot was lost; it takes focus when it appears. */
+function SlotGoneAlert({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <Alert ref={ref} color="red" variant="light" role="alert" tabIndex={-1} mb="sm">
+      {children}
+    </Alert>
+  );
+}
+
+function EventTypeInfo({ eventType, chosenSlot }: { eventType: EventType; chosenSlot?: Slot }) {
   return (
     <Stack gap="sm">
       <Title order={1} size="h3">
@@ -135,6 +245,9 @@ function EventTypeInfo({ eventType }: { eventType: EventType }) {
         <Text c="dimmed" size="sm" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
           {eventType.description}
         </Text>
+      )}
+      {chosenSlot !== undefined && (
+        <Text fw={500}>{formatSlot(chosenSlot.startsAt, chosenSlot.endsAt)}</Text>
       )}
       <Text size="sm">Europe/Moscow (МСК, UTC+3)</Text>
       <Text size="xs" c="dimmed">
@@ -167,14 +280,30 @@ function SlotsSkeleton() {
 }
 
 /** Columns 2 and 3: the mini calendar of the booking window and the free slots of the chosen day. */
-function DayAndSlots({ calendar }: { calendar: SlotCalendar }) {
+function DayAndSlots({
+  calendar,
+  choice,
+  onChoose,
+  onContinue,
+  focusChosen,
+  notice,
+}: {
+  calendar: SlotCalendar;
+  choice: Choice;
+  onChoose: (choice: Choice) => void;
+  /** «Продолжить» on the chosen start of the given date. */
+  onContinue: (date: string) => void;
+  /** Focus the chosen time when shown (after «← Назад»). */
+  focusChosen: boolean;
+  notice: ReactNode;
+}) {
   const days = new Map(calendar.days.map((day) => [day.date, day]));
   const firstDate = calendar.days[0]?.date;
   const lastDate = calendar.days.at(-1)?.date;
   const defaultDate = (calendar.days.find(hasFreeSlots) ?? calendar.days[0])?.date;
 
-  const [date, setDate] = useState(defaultDate);
-  const [chosenStart, setChosenStart] = useState<string | null>(null);
+  const date = choice.date !== undefined && days.has(choice.date) ? choice.date : defaultDate;
+  const chosenStart = choice.start;
   const wide = useMediaQuery(wideScreen);
   const slotsRef = useRef<HTMLElement>(null);
   const [scrollToSlots, setScrollToSlots] = useState(false);
@@ -187,8 +316,7 @@ function DayAndSlots({ calendar }: { calendar: SlotCalendar }) {
 
   const pickDate = (picked: string | null) => {
     if (picked === null || !days.has(picked)) return;
-    setDate(picked);
-    setChosenStart(null);
+    onChoose({ date: picked, start: null });
     if (!wide) setScrollToSlots(true);
   };
 
@@ -224,12 +352,15 @@ function DayAndSlots({ calendar }: { calendar: SlotCalendar }) {
         </DatesProvider>
       </Column>
       <Column last>
+        {notice}
         {day !== undefined && (
           <Slots
             ref={slotsRef}
             day={day}
             chosenStart={chosenStart}
-            onChoose={setChosenStart}
+            onChoose={(start) => onChoose({ date: day.date, start })}
+            onContinue={() => onContinue(day.date)}
+            focusChosen={focusChosen}
             scrollable={wide}
           />
         )}
@@ -243,15 +374,24 @@ function Slots({
   day,
   chosenStart,
   onChoose,
+  onContinue,
+  focusChosen,
   scrollable,
 }: {
   ref: React.Ref<HTMLElement>;
   day: SlotDay;
   chosenStart: string | null;
   onChoose: (startsAt: string) => void;
+  onContinue: () => void;
+  focusChosen: boolean;
   scrollable: boolean;
 }) {
   const headingId = useId();
+  const chosenRef = useRef<HTMLButtonElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the slots appear.
+  useEffect(() => {
+    if (focusChosen) chosenRef.current?.focus();
+  }, []);
   const free = day.slots.filter((slot) => slot.status === "free");
 
   return (
@@ -273,6 +413,7 @@ function Slots({
             return (
               <Group key={slot.startsAt} gap={6} grow wrap="nowrap">
                 <Button
+                  ref={chosen ? chosenRef : undefined}
                   variant={chosen ? "filled" : "default"}
                   color={chosen ? "dark" : undefined}
                   aria-pressed={chosen}
@@ -281,8 +422,9 @@ function Slots({
                   {formatTime(slot.startsAt)}
                 </Button>
                 {chosen && (
-                  // The booking form is the next slice; «Продолжить» opens it there.
-                  <Button color="orange">Продолжить</Button>
+                  <Button color="orange" onClick={onContinue}>
+                    Продолжить
+                  </Button>
                 )}
               </Group>
             );
@@ -308,6 +450,50 @@ function EventTypeNotFound() {
           К выбору типа встречи
         </Anchor>
       </Stack>
+    </Container>
+  );
+}
+
+function BookingConfirmation({ booking, eventType }: { booking: Booking; eventType: EventType }) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => headingRef.current?.focus(), []);
+
+  return (
+    <Container size="sm" py="xl">
+      <Paper withBorder radius="lg" p="xl">
+        <Stack gap="md">
+          <Group gap="sm">
+            <Text component="span" c="green" fz={28} lh={1} aria-hidden>
+              ✓
+            </Text>
+            <Title order={1} size="h2" ref={headingRef} tabIndex={-1}>
+              Вы записаны
+            </Title>
+          </Group>
+          <Stack gap={4}>
+            <Text fw={600}>{eventType.title}</Text>
+            <Text>{formatSlot(booking.startsAt, booking.endsAt)} (МСК)</Text>
+            <Text c="dimmed">{formatDuration(eventType.durationMinutes)}</Text>
+          </Stack>
+          <Stack gap={4}>
+            <Text>{booking.guestName}</Text>
+            <Text style={{ overflowWrap: "anywhere" }}>{booking.guestEmail}</Text>
+            {booking.note !== "" && (
+              <Text c="dimmed" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere" }}>
+                {booking.note}
+              </Text>
+            )}
+          </Stack>
+          <Group>
+            <Button component={Link} to="/book">
+              Записаться ещё
+            </Button>
+            <Button component={Link} to="/" variant="default">
+              На главную
+            </Button>
+          </Group>
+        </Stack>
+      </Paper>
     </Container>
   );
 }

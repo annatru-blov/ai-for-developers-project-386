@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { EventType, Slot, SlotCalendar } from "../api/index.ts";
+import type { Booking, CreateBooking, EventType, Slot, SlotCalendar } from "../api/index.ts";
 import { renderAppAt } from "../test/render-app.tsx";
 import { server } from "../test/server.ts";
 
@@ -207,5 +207,319 @@ describe("Календарь слотов", () => {
     const slots = await page().findByRole("region", { name: "вторник, 15 декабря" });
     expect(within(slots).getByRole("button", { name: "10:00" })).toBeInTheDocument();
     expect(page().queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+/** Answers POST /api/bookings as the server would for a valid body and records the bodies. */
+function acceptBookings() {
+  const bodies: CreateBooking[] = [];
+  server.use(
+    http.post("/api/bookings", async ({ request }) => {
+      const body = (await request.json()) as CreateBooking;
+      bodies.push(body);
+      const booking: Booking = {
+        id: "9d1c2b3a-4e5f-4a6b-8c7d-0e1f2a3b4c5d",
+        eventTypeId: body.eventTypeId,
+        startsAt: body.startsAt,
+        endsAt: new Date(Date.parse(body.startsAt) + 30 * 60_000).toISOString(),
+        guestName: body.guestName,
+        guestEmail: body.guestEmail,
+        note: body.note ?? "",
+        createdAt: "2026-12-14T05:00:00.000Z",
+      };
+      return HttpResponse.json(booking, { status: 201 });
+    }),
+  );
+  return bodies;
+}
+
+/** Opens the booking form for Tuesday 15 December, 10:00. */
+async function openForm() {
+  serve();
+  const rendered = renderAppAt(`/book/${intro.id}`);
+  const { user } = rendered;
+  const tuesday = await page().findByRole("region", { name: "вторник, 15 декабря" });
+  await user.click(within(tuesday).getByRole("button", { name: "10:00" }));
+  await user.click(within(tuesday).getByRole("button", { name: "Продолжить" }));
+  return rendered;
+}
+
+const nameInput = () => page().getByRole("textbox", { name: /^Имя/ });
+const emailInput = () => page().getByRole("textbox", { name: /^Email/ });
+const noteInput = () => page().getByRole("textbox", { name: /^Заметка/ });
+const bookButton = () => page().getByRole("button", { name: "Забронировать" });
+
+describe("Бронирование", () => {
+  test("гость заполняет форму и видит подтверждение бронирования", async () => {
+    const bodies = acceptBookings();
+    const { user } = await openForm();
+
+    expect(nameInput()).toHaveFocus();
+    expect(page().getByText("вторник, 15 декабря, 10:00–10:30")).toBeInTheDocument();
+    expect(page().queryByRole("region", { name: "вторник, 15 декабря" })).not.toBeInTheDocument();
+    expect(page().getByText("0/500")).toBeInTheDocument();
+    expect(noteInput()).toHaveAttribute("placeholder", "Что обсудить на звонке");
+
+    await user.type(nameInput(), "  Анна Петрова ");
+    await user.type(emailInput(), "anna@example.com");
+    await user.type(noteInput(), "Ревью PR");
+    expect(page().getByText("8/500")).toBeInTheDocument();
+    await user.click(bookButton());
+
+    const heading = await page().findByRole("heading", { name: "Вы записаны" });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(document.title).toBe("Вы записаны — Календарь звонков");
+    expect(bodies).toEqual([
+      {
+        eventTypeId: intro.id,
+        startsAt: msk("2026-12-15", "10:00"),
+        guestName: "Анна Петрова",
+        guestEmail: "anna@example.com",
+        note: "Ревью PR",
+      },
+    ]);
+    expect(page().getByText("вторник, 15 декабря, 10:00–10:30 (МСК)")).toBeInTheDocument();
+    for (const text of ["Знакомство", "30 мин", "Анна Петрова", "anna@example.com", "Ревью PR"]) {
+      expect(page().getByText(text)).toBeInTheDocument();
+    }
+    expect(page().getByRole("link", { name: "Записаться ещё" })).toHaveAttribute("href", "/book");
+    expect(page().getByRole("link", { name: "На главную" })).toHaveAttribute("href", "/");
+  });
+
+  test("проверяет поля при отправке, затем при вводе, и ставит фокус на первое неверное", async () => {
+    const bodies = acceptBookings();
+    const { user } = await openForm();
+
+    await user.type(emailInput(), "anna.example.com");
+    await user.click(bookButton());
+
+    expect(nameInput()).toHaveFocus();
+    expect(nameInput()).toHaveAccessibleDescription("Введите имя");
+    expect(emailInput()).toHaveAccessibleDescription("Проверьте email, например anna@example.com");
+    expect(bodies).toEqual([]);
+
+    await user.type(nameInput(), "А");
+    expect(nameInput()).not.toHaveAttribute("aria-invalid", "true");
+    await user.clear(emailInput());
+    expect(emailInput()).toHaveAccessibleDescription("Введите email");
+    await user.type(emailInput(), "anna@example.com");
+    await user.click(noteInput());
+    await user.paste("з".repeat(501));
+    expect(noteInput()).toHaveAccessibleDescription(/Заметка — не длиннее 500 символов/);
+
+    await user.click(bookButton());
+    expect(noteInput()).toHaveFocus();
+    expect(bodies).toEqual([]);
+
+    await user.clear(nameInput());
+    await user.paste("Я".repeat(101));
+    expect(nameInput()).toHaveAccessibleDescription("Имя — не длиннее 100 символов");
+  });
+
+  test("раскладывает ошибки полей сервера по полям", async () => {
+    server.use(
+      http.post("/api/bookings", () =>
+        HttpResponse.json(
+          {
+            code: "validation_error",
+            message: "Проверьте данные запроса",
+            fields: [{ field: "guestEmail", message: "Неверный формат email" }],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    const { user } = await openForm();
+    await user.type(nameInput(), "Анна");
+    await user.type(emailInput(), "anna@example.com");
+
+    await user.click(bookButton());
+
+    await waitFor(() => expect(emailInput()).toHaveFocus());
+    expect(emailInput()).toHaveAccessibleDescription("Проверьте email, например anna@example.com");
+    expect(page().queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  test("при ошибке сервера без полей показывает «Не удалось отправить форму. Проверьте данные»", async () => {
+    server.use(
+      http.post("/api/bookings", () =>
+        HttpResponse.json(
+          { code: "validation_error", message: "Проверьте данные запроса", fields: [] },
+          { status: 400 },
+        ),
+      ),
+    );
+    const { user } = await openForm();
+    await user.type(nameInput(), "Анна");
+    await user.type(emailInput(), "anna@example.com");
+
+    await user.click(bookButton());
+
+    expect(await page().findByRole("alert")).toHaveTextContent(
+      "Не удалось отправить форму. Проверьте данные",
+    );
+  });
+
+  test("«← Назад» возвращает в календарь на тот же день и сохраняет данные формы", async () => {
+    serve({
+      slots: calendar({
+        "2026-12-15": [slot("2026-12-15", "10:00", "10:30")],
+        "2026-12-16": [slot("2026-12-16", "12:00", "12:30")],
+      }),
+    });
+    const { user } = renderAppAt(`/book/${intro.id}`);
+    await page().findByRole("region", { name: "вторник, 15 декабря" });
+    await user.click(page().getByRole("button", { name: "среда, 16 декабря" }));
+    await user.click(page().getByRole("button", { name: "12:00" }));
+    await user.click(page().getByRole("button", { name: "Продолжить" }));
+    await user.type(nameInput(), "Анна");
+    await user.type(noteInput(), "Ревью");
+
+    await user.click(page().getByRole("button", { name: "← Назад" }));
+
+    const wednesday = page().getByRole("region", { name: "среда, 16 декабря" });
+    expect(within(wednesday).getByRole("button", { name: "12:00" })).toHaveFocus();
+    await user.click(within(wednesday).getByRole("button", { name: "Продолжить" }));
+    expect(nameInput()).toHaveValue("Анна");
+    expect(noteInput()).toHaveValue("Ревью");
+  });
+
+  test.each([
+    [409, "slot_taken", "Это время только что заняли. Выберите другое."],
+    [409, "slot_passed", "Это время уже прошло. Выберите другое."],
+    [400, "slot_not_offered", "Это время больше недоступно. Выберите другое."],
+  ])(
+    "при %i %s возвращает в календарь на тот же день с новыми слотами и данными формы",
+    async (status, code, message) => {
+      let slotsRequests = 0;
+      const before = calendar({
+        "2026-12-15": [slot("2026-12-15", "10:00", "10:30")],
+        "2026-12-16": [slot("2026-12-16", "12:00", "12:30"), slot("2026-12-16", "12:30", "13:00")],
+      });
+      const after = calendar({
+        "2026-12-15": [slot("2026-12-15", "10:00", "10:30")],
+        "2026-12-16": [
+          slot("2026-12-16", "12:00", "12:30", "busy"),
+          slot("2026-12-16", "12:30", "13:00"),
+        ],
+      });
+      server.use(
+        http.get(`/api/event-types/${intro.id}`, () => HttpResponse.json(intro)),
+        http.get(`/api/event-types/${intro.id}/slots`, () =>
+          HttpResponse.json(slotsRequests++ === 0 ? before : after),
+        ),
+        http.post("/api/bookings", () => HttpResponse.json({ code, message: "x" }, { status })),
+      );
+      const { user } = renderAppAt(`/book/${intro.id}`);
+      await page().findByRole("region", { name: "вторник, 15 декабря" });
+      await user.click(page().getByRole("button", { name: "среда, 16 декабря" }));
+      await user.click(page().getByRole("button", { name: "12:00" }));
+      await user.click(page().getByRole("button", { name: "Продолжить" }));
+      await user.type(nameInput(), "Анна");
+      await user.type(emailInput(), "anna@example.com");
+      await user.type(noteInput(), "Ревью");
+
+      await user.click(bookButton());
+
+      const wednesday = await page().findByRole("region", { name: "среда, 16 декабря" });
+      const alert = page().getByRole("alert");
+      expect(alert).toHaveTextContent(message);
+      await waitFor(() => expect(alert).toHaveFocus());
+      expect(slotsRequests).toBe(2);
+      expect(
+        within(wednesday)
+          .getAllByRole("button")
+          .map((b) => b.textContent),
+      ).toEqual(["12:30"]);
+      expect(page().queryByRole("button", { name: "Продолжить" })).not.toBeInTheDocument();
+
+      await user.click(within(wednesday).getByRole("button", { name: "12:30" }));
+      await user.click(within(wednesday).getByRole("button", { name: "Продолжить" }));
+      expect(page().getByText("среда, 16 декабря, 12:30–13:00")).toBeInTheDocument();
+      expect(nameInput()).toHaveValue("Анна");
+      expect(emailInput()).toHaveValue("anna@example.com");
+      expect(noteInput()).toHaveValue("Ревью");
+      expect(page().queryByRole("alert")).not.toBeInTheDocument();
+    },
+  );
+
+  test("при ошибке сети показывает сообщение над формой и сохраняет данные", async () => {
+    let fail = true;
+    const bodies: unknown[] = [];
+    server.use(
+      http.post("/api/bookings", async ({ request }) => {
+        if (fail) return HttpResponse.error();
+        bodies.push(await request.json());
+        return new HttpResponse(null, { status: 503 });
+      }),
+    );
+    const { user } = await openForm();
+    await user.type(nameInput(), "Анна");
+    await user.type(emailInput(), "anna@example.com");
+
+    await user.click(bookButton());
+
+    expect(await page().findByRole("alert")).toHaveTextContent(
+      "Не удалось отправить. Проверьте подключение и попробуйте ещё раз.",
+    );
+    expect(nameInput()).toHaveValue("Анна");
+    expect(emailInput()).toHaveValue("anna@example.com");
+    expect(bookButton()).toBeEnabled();
+
+    fail = false;
+    await user.click(bookButton());
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(page().getByRole("alert")).toHaveTextContent("Не удалось отправить.");
+  });
+
+  test("показывает «Тип встречи не найден», если тип пропал при отправке", async () => {
+    server.use(
+      http.post("/api/bookings", () =>
+        HttpResponse.json(
+          { code: "event_type_not_found", message: "Event type not found" },
+          { status: 404 },
+        ),
+      ),
+    );
+    const { user } = await openForm();
+    await user.type(nameInput(), "Анна");
+    await user.type(emailInput(), "anna@example.com");
+
+    await user.click(bookButton());
+
+    expect(
+      await page().findByRole("heading", { level: 1, name: "Тип встречи не найден" }),
+    ).toBeInTheDocument();
+  });
+
+  test("во время отправки блокирует форму и не отправляет второй запрос", async () => {
+    let requests = 0;
+    let answer: () => void = () => {};
+    server.use(
+      http.post("/api/bookings", async () => {
+        requests++;
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({ code: "slot_taken", message: "x" }, { status: 409 });
+      }),
+    );
+    const { user } = await openForm();
+    await user.type(nameInput(), "Анна");
+    await user.type(emailInput(), "anna@example.com");
+
+    await user.click(bookButton());
+    await waitFor(() => expect(requests).toBe(1));
+    expect(bookButton()).toHaveAttribute("data-loading", "true");
+    expect(nameInput()).toBeDisabled();
+    expect(emailInput()).toBeDisabled();
+    expect(noteInput()).toBeDisabled();
+    expect(page().getByRole("button", { name: "← Назад" })).toBeDisabled();
+    await user.click(bookButton());
+    expect(requests).toBe(1);
+
+    answer();
+    expect(await page().findByRole("alert")).toHaveTextContent("Это время только что заняли.");
+    expect(requests).toBe(1);
   });
 });

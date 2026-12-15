@@ -30,3 +30,15 @@ const longDay = new Intl.DateTimeFormat("ru-RU", {
 export function formatDay(date: string): string {
   return longDay.format(new Date(`${date}T12:00:00Z`));
 }
+
+const ownerDay = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Moscow",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
+/** A slot or booking as the guest reads it, in Moscow time: «пятница, 18 декабря, 10:00–10:30». */
+export function formatSlot(startsAt: string, endsAt: string): string {
+  return `${ownerDay.format(new Date(startsAt))}, ${formatTime(startsAt)}–${formatTime(endsAt)}`;
+}
