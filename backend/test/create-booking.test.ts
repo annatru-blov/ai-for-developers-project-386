@@ -240,6 +240,28 @@ describe("POST /bookings", () => {
     expect(res.json()).toEqual({ code: "slot_taken", message: expect.any(String) });
   });
 
+  // 60-minute type at 10:00–11:00 МСК, 30-minute type at 10:30–11:00 МСК.
+  it.each([
+    ["the 60-minute type first, then the 30-minute type", "hour", "halfHour"],
+    ["the 30-minute type first, then the 60-minute type", "halfHour", "hour"],
+  ] as const)(
+    "answers 409 slot_taken for a 60/30-minute partial overlap: %s",
+    async (_, firstType, secondType) => {
+      const { book, eventTypeId, addEventType } = setup({ durationMinutes: 60 });
+      const calls = {
+        hour: { eventTypeId, startsAt: "2026-12-15T07:00:00.000Z" },
+        halfHour: { eventTypeId: addEventType(30), startsAt: "2026-12-15T07:30:00.000Z" },
+      };
+      const first = await book(calls[firstType]);
+      expect(first.statusCode).toBe(201);
+
+      const res = await book({ ...calls[secondType], guestName: "Борис" });
+
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({ code: "slot_taken", message: expect.any(String) });
+    },
+  );
+
   it("accepts bookings that only touch an existing one", async () => {
     const { book } = setup({ durationMinutes: 30 });
     expect((await book({ startsAt: "2026-12-15T07:00:00.000Z" })).statusCode).toBe(201);
