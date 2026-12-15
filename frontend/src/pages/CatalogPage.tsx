@@ -11,18 +11,11 @@ import {
 } from "@mantine/core";
 import { useDocumentTitle } from "@mantine/hooks";
 import { Link } from "react-router";
-import { type EventType, listEventTypes } from "../api/index.ts";
+import type { EventType } from "../api/index.ts";
 import { LoadErrorAlert } from "../components/LoadErrorAlert.tsx";
 import { formatDuration } from "../format.ts";
+import { loadEventTypes } from "../load-api.ts";
 import { useLoad } from "../useLoad.ts";
-
-async function loadEventTypes(): Promise<EventType[]> {
-  const { data, error, response } = await listEventTypes();
-  if (error !== undefined || !response?.ok || !Array.isArray(data)) {
-    throw new Error("Failed to load event types");
-  }
-  return data;
-}
 
 const grid = { base: 1, sm: 2, md: 3 };
 

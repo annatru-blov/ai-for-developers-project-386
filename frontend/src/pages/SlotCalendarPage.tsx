@@ -34,27 +34,21 @@ import {
 } from "../components/BookingForm.tsx";
 import { LoadErrorAlert } from "../components/LoadErrorAlert.tsx";
 import { formatDay, formatDuration, formatSlot, formatTime } from "../format.ts";
+import { unwrap } from "../load-api.ts";
 import { useLoad } from "../useLoad.ts";
 
 type EventTypeResult = { found: true; eventType: EventType } | { found: false };
 
 async function loadEventType(id: string): Promise<EventTypeResult> {
-  const { data, error, response } = await getEventType({ path: { id } });
-  if (response?.status === 404 && error?.code === "event_type_not_found") {
+  const result = await getEventType({ path: { id } });
+  if (result.response?.status === 404 && result.error?.code === "event_type_not_found") {
     return { found: false };
   }
-  if (error !== undefined || !response?.ok || data === undefined) {
-    throw new Error("Failed to load the event type");
-  }
-  return { found: true, eventType: data };
+  return { found: true, eventType: await unwrap(result) };
 }
 
-async function loadSlotCalendar(id: string): Promise<SlotCalendar> {
-  const { data, error, response } = await getSlotCalendar({ path: { id } });
-  if (error !== undefined || !response?.ok || !Array.isArray(data?.days)) {
-    throw new Error("Failed to load the slot calendar");
-  }
-  return data;
+function loadSlotCalendar(id: string): Promise<SlotCalendar> {
+  return unwrap(getSlotCalendar({ path: { id } }), (calendar) => Array.isArray(calendar.days));
 }
 
 const hasFreeSlots = (day: SlotDay) => day.slots.some((slot) => slot.status === "free");

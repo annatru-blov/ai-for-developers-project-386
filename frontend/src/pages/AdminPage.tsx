@@ -15,24 +15,12 @@ import { useDocumentTitle } from "@mantine/hooks";
 import { notifications } from "@mantine/notifications";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
-import {
-  type Booking,
-  type EventType,
-  listEventTypes,
-  listUpcomingBookings,
-} from "../api/index.ts";
+import { type Booking, type EventType, listUpcomingBookings } from "../api/index.ts";
 import { CreateEventTypeModal } from "../components/CreateEventTypeModal.tsx";
 import { LoadErrorAlert } from "../components/LoadErrorAlert.tsx";
 import { formatDuration, formatShortSlot } from "../format.ts";
+import { loadEventTypes, unwrap } from "../load-api.ts";
 import { useLoad } from "../useLoad.ts";
-
-async function loadEventTypes(): Promise<EventType[]> {
-  const { data, error, response } = await listEventTypes();
-  if (error !== undefined || !response?.ok || !Array.isArray(data)) {
-    throw new Error("Failed to load event types");
-  }
-  return data;
-}
 
 type UpcomingBooking = Booking & {
   /** Under way when the list was loaded. Computed once: there is no timer. */
@@ -40,10 +28,7 @@ type UpcomingBooking = Booking & {
 };
 
 async function loadUpcomingBookings(): Promise<UpcomingBooking[]> {
-  const { data, error, response } = await listUpcomingBookings();
-  if (error !== undefined || !response?.ok || !Array.isArray(data)) {
-    throw new Error("Failed to load upcoming bookings");
-  }
+  const data = await unwrap(listUpcomingBookings(), Array.isArray);
   const now = Date.now();
   return data.map((booking) => ({ ...booking, ongoing: Date.parse(booking.startsAt) <= now }));
 }
