@@ -1,4 +1,4 @@
-import type { FastifyError, FastifyInstance, FastifyServerOptions } from "fastify";
+import type { FastifyError, FastifyInstance, FastifyRequest, FastifyServerOptions } from "fastify";
 import openapi from "./api/openapi.gen.json" with { type: "json" };
 import type { components } from "./api/schema.gen.ts";
 
@@ -47,10 +47,11 @@ export function registerValidation(app: FastifyInstance) {
   });
 }
 
-/** Trims string fields of a JSON object body before validation. */
-export function trimStrings(body: unknown) {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) return body;
-  return Object.fromEntries(
+/** Route `preValidation` hook: trims the string fields of a JSON object body, so the schema sees them trimmed. */
+export async function trimStringFields(request: FastifyRequest) {
+  const body = request.body;
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return;
+  request.body = Object.fromEntries(
     Object.entries(body).map(([key, value]) => [
       key,
       typeof value === "string" ? value.trim() : value,

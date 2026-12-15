@@ -2,7 +2,7 @@ import Fastify, { type FastifyServerOptions } from "fastify";
 import type { components, operations } from "./api/schema.gen.ts";
 import { buildSlotCalendar, isOfferedStart } from "./slots.ts";
 import { type Booking, createMemoryStore, type EventType, type Store } from "./store.ts";
-import { ajvOptions, contractSchema, registerValidation, trimStrings } from "./validation.ts";
+import { ajvOptions, contractSchema, registerValidation, trimStringFields } from "./validation.ts";
 
 type ListEventTypesResponse =
   operations["listEventTypes"]["responses"][200]["content"]["application/json"];
@@ -41,9 +41,7 @@ export function buildApp({
     "/event-types",
     {
       schema: { body: contractSchema("CreateEventType") },
-      preValidation: async (request) => {
-        request.body = trimStrings(request.body) as CreateEventTypeBody;
-      },
+      preValidation: trimStringFields,
     },
     async (request, reply) => {
       const { title, description = "", durationMinutes } = request.body;
@@ -88,9 +86,7 @@ export function buildApp({
     "/bookings",
     {
       schema: { body: contractSchema("CreateBooking") },
-      preValidation: async (request) => {
-        request.body = trimStrings(request.body) as CreateBookingBody;
-      },
+      preValidation: trimStringFields,
     },
     async (request, reply) => {
       const { eventTypeId, startsAt, guestName, guestEmail, note = "" } = request.body;
