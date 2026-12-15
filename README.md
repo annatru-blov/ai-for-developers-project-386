@@ -49,9 +49,10 @@
 
 ## API-контракт и генерация клиента
 
-- Источник истины — контракт на **TypeSpec** (`spec/main.tsp`). Из него командой `tsp compile` генерируется спецификация **OpenAPI 3** (`openapi.yaml`, эмиттер `@typespec/openapi3`).
-- Клиентский SDK для фронтенда генерируется из OpenAPI с помощью [`@hey-api/openapi-ts`](https://heyapi.dev) (TypeScript + fetch). Сгенерированный код не редактируется вручную — только перегенерируется скриптом.
-- Бэкенд на Fastify реализуется по контракту: типы запросов и ответов берутся из OpenAPI (`openapi-typescript`), соответствие контракту проверяется тестами (Vitest + `fastify.inject`).
+- Источник истины — контракт на **TypeSpec** (`spec/main.tsp`). Из него генерируется спецификация **OpenAPI 3** (`spec/openapi.yaml`, эмиттер `@typespec/openapi3`, путь задан в `spec/tspconfig.yaml`).
+- Клиентский SDK для фронтенда (`frontend/src/api/`) генерируется из OpenAPI с помощью [`@hey-api/openapi-ts`](https://heyapi.dev) (TypeScript + fetch), типы запросов и ответов бэкенда (`backend/src/api/schema.gen.ts`) — с помощью `openapi-typescript`.
+- Всё генерирует одна команда `mise run generate` (пакет воркспейса `spec`, у него свой TypeScript 6: `@hey-api/openapi-ts` не работает с TypeScript 7). Сгенерированный код коммитится и не редактируется вручную — только перегенерируется. `mise run check` падает, если он устарел.
+- Бэкенд на Fastify реализуется по контракту, соответствие контракту проверяется тестами (Vitest + `fastify.inject`).
 - Черновой набор эндпоинтов:
 
 | Метод  | Путь                      | Назначение                                  |
@@ -88,7 +89,8 @@ mise install   # инструменты + pnpm install + git-хуки
 ```bash
 mise run dev:backend    # API на http://localhost:3000 (GET /health)
 mise run dev:frontend   # интерфейс на http://localhost:5173
-mise run check          # линтер, проверка типов, тесты, сборка — то же, что в CI
+mise run generate       # перегенерировать OpenAPI, SDK и типы бэкенда из контракта
+mise run check          # сгенерированный код, линтер, проверка типов, тесты, сборка — то же, что в CI
 ```
 
 Серверы можно запустить в фоне: `mise daemons start backend frontend` (остановка — `mise daemons stop <имя>`).

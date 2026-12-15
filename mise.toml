@@ -42,9 +42,29 @@ run = "pnpm test"
 description = "Build all packages"
 run = "pnpm build"
 
+[tasks.generate]
+description = "Generate OpenAPI, frontend SDK and backend types from the TypeSpec contract"
+run = "pnpm --filter spec generate"
+
+[tasks."check:generated"]
+description = "Fail if generated code is stale or edited by hand"
+depends = ["generate"]
+run = """
+paths="spec/openapi.yaml frontend/src/api backend/src/api"
+git diff --exit-code -- $paths
+untracked=$(git ls-files --others --exclude-standard -- $paths)
+if [ -n "$untracked" ]; then
+  echo "Untracked generated files, commit them:"
+  echo "$untracked"
+  exit 1
+fi
+"""
+
 [tasks.check]
-description = "All checks: lint, typecheck, tests, build"
-depends = ["lint", "typecheck", "test", "build"]
+description = "All checks: generated code, lint, typecheck, tests, build"
+# Generation rewrites files that the other checks read, so it runs first.
+depends = ["check:generated"]
+run = [{ tasks = ["lint", "typecheck", "test", "build"] }]
 
 [daemons.backend]
 run = "exec pnpm --filter backend dev"

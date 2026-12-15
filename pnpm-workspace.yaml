@@ -1,5 +1,6 @@
 packages:
   - backend
   - frontend
+  - spec
 allowBuilds:
   esbuild: true
