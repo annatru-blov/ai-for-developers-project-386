@@ -1,4 +1,4 @@
-import Fastify, { type FastifyServerOptions } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from "fastify";
 import type { components, operations } from "./api/schema.gen.ts";
 import { buildSlotCalendar, isOfferedStart } from "./slots.ts";
 import { type Booking, createMemoryStore, type EventType, type Store } from "./store.ts";
@@ -15,18 +15,29 @@ type CreateBookingBody = operations["createBooking"]["requestBody"]["content"]["
 type ListUpcomingBookingsResponse =
   operations["listUpcomingBookings"]["responses"][200]["content"]["application/json"];
 
-export type AppOptions = FastifyServerOptions & {
+export type ContractOptions = {
   /** The clock: current time in milliseconds since the epoch. Tests pass a frozen one. */
   now?: () => number;
   store?: Store;
 };
 
-export function buildApp({
-  now = Date.now,
-  store = createMemoryStore(),
-  ...opts
-}: AppOptions = {}) {
+export type AppOptions = FastifyServerOptions & ContractOptions;
+
+/** The contract API, unprefixed: what tests reach through `app.inject()`. */
+export function buildApp({ now, store, ...opts }: AppOptions = {}) {
   const app = Fastify({ ...opts, ajv: ajvOptions });
+  registerContractApi(app, { now, store });
+  return app;
+}
+
+/**
+ * Registers the contract's routes, `/health` and request validation on `app`. The instance must be
+ * created with `ajvOptions`.
+ */
+export function registerContractApi(
+  app: FastifyInstance,
+  { now = Date.now, store = createMemoryStore() }: ContractOptions = {},
+) {
   registerValidation(app);
 
   app.get("/health", async () => ({ status: "ok" }));
@@ -111,8 +122,6 @@ export function buildApp({
       return reply.code(201).send(booking);
     },
   );
-
-  return app;
 }
 
 const eventTypeNotFound: EventTypeNotFoundError = {
