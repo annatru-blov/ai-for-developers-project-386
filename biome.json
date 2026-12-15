@@ -11,10 +11,14 @@
       "**",
       "!**/dist",
       "!pnpm-lock.yaml",
+      "!**/CHANGELOG.md",
       "!.github/workflows/hexlet-check.yml",
       "!.agents",
       "!.claude/skills",
-      "!skills-lock.json"
+      "!skills-lock.json",
+      "!spec/openapi.yaml",
+      "!frontend/src/api",
+      "!backend/src/api"
     ]
   },
   "formatter": {

@@ -4,3 +4,10 @@ dist/
 *.log
 *.local
 .DS_Store
+
+# Claude Code agent worktrees
+.claude/worktrees/
+
+# Playwright output
+e2e/test-results/
+e2e/playwright-report/
