@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0](https://github.com/annatru-blov/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-15)
+
+
+### Features
+
+* add the Docker image that starts the app on $PORT ([#29](https://github.com/annatru-blov/ai-for-developers-project-386/issues/29)) ([ba0e2b2](https://github.com/annatru-blov/ai-for-developers-project-386/commit/ba0e2b2764e1c377b7426212e3369791b8ce6f12))
+* Docker-образ и подготовка деплоя на Render ([c92bc22](https://github.com/annatru-blov/ai-for-developers-project-386/commit/c92bc222f139dba41e652f84252ed6157d40de68))
+* serve the built frontend and the API under /api in one process ([#29](https://github.com/annatru-blov/ai-for-developers-project-386/issues/29)) ([8a11539](https://github.com/annatru-blov/ai-for-developers-project-386/commit/8a11539f977dcd21f014460736d6933766b01c19))
+
 ## 0.1.0 (2026-12-15)
 
 
