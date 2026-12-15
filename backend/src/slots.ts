@@ -15,7 +15,7 @@ const OWNER_OFFSET = 3 * 60 * MINUTE;
 
 const WINDOW_DAYS = 14;
 const WORKDAY_START = 9 * 60 * MINUTE;
-const WORKDAY_END = 21 * 60 * MINUTE;
+const WORKDAY_END = 18 * 60 * MINUTE;
 const START_STEP = 15 * MINUTE;
 
 /** Midnight in owner time of the owner-time date that contains `at`, as a UTC instant. */
@@ -30,7 +30,7 @@ function ownerDate(midnight: number): string {
 
 /**
  * Grid of slot intervals of one owner-time day: starts every 15 minutes from 09:00, each slot
- * ends by 21:00. Past and busy slots are not filtered out here.
+ * ends by 18:00. Past and busy slots are not filtered out here.
  */
 function daySlots(midnight: number, durationMinutes: number): Interval[] {
   const duration = durationMinutes * MINUTE;
@@ -54,7 +54,7 @@ export function overlaps(a: Interval, b: Interval): boolean {
 
 /**
  * Whether `startsAt` is a start the calendar can offer for this duration: on the 15-minute grid
- * from 09:00, the slot ends by 21:00, the date is in the booking window and the time has no
+ * from 09:00, the slot ends by 18:00, the date is in the booking window and the time has no
  * seconds or milliseconds. Ignores whether the slot is past or busy (`slot_passed`/`slot_taken`).
  */
 export function isOfferedStart(startsAt: number, durationMinutes: number, now: number): boolean {

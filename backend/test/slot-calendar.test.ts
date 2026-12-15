@@ -108,11 +108,11 @@ describe("GET /event-types/{id}/slots", () => {
     expect(atMidnight.days[13].date).toBe("2026-12-28");
   });
 
-  it("starts slots every 15 minutes from 09:00 and ends the last one by 21:00 Moscow time", async () => {
+  it("starts slots every 15 minutes from 09:00 and ends the last one by 18:00 Moscow time", async () => {
     const calendar = await slotCalendar({ durationMinutes: 30 });
 
     const slots = day(calendar, "2026-12-15").slots;
-    expect(slots).toHaveLength(47);
+    expect(slots).toHaveLength(35);
     expect(slots[0]).toEqual({
       startsAt: "2026-12-15T06:00:00.000Z",
       endsAt: "2026-12-15T06:30:00.000Z",
@@ -120,8 +120,8 @@ describe("GET /event-types/{id}/slots", () => {
     });
     expect(slots[1].startsAt).toBe("2026-12-15T06:15:00.000Z");
     expect(slots.at(-1)).toEqual({
-      startsAt: "2026-12-15T17:30:00.000Z",
-      endsAt: "2026-12-15T18:00:00.000Z",
+      startsAt: "2026-12-15T14:30:00.000Z",
+      endsAt: "2026-12-15T15:00:00.000Z",
       status: "free",
     });
   });
@@ -134,28 +134,16 @@ describe("GET /event-types/{id}/slots", () => {
       { startsAt: "2026-12-15T06:00:00.000Z", endsAt: "2026-12-15T06:40:00.000Z", status: "free" },
       { startsAt: "2026-12-15T06:15:00.000Z", endsAt: "2026-12-15T06:55:00.000Z", status: "free" },
     ]);
-    // 20:15–20:55 still fits; 20:30–21:10 would not.
-    expect(slots.at(-1)?.startsAt).toBe("2026-12-15T17:15:00.000Z");
-    expect(slots).toHaveLength(46);
+    // 17:15–17:55 still fits; 17:30–18:10 would not.
+    expect(slots.at(-1)?.startsAt).toBe("2026-12-15T14:15:00.000Z");
+    expect(slots).toHaveLength(34);
   });
 
-  it("offers a 9-hour meeting only the starts that still end by 21:00", async () => {
+  it("offers a 9-hour meeting a single slot that fills the working hours", async () => {
     const calendar = await slotCalendar({ durationMinutes: 540 });
 
-    expect(starts(calendar, "2026-12-15")).toEqual([
-      "2026-12-15T06:00:00.000Z",
-      "2026-12-15T06:15:00.000Z",
-      "2026-12-15T06:30:00.000Z",
-      "2026-12-15T06:45:00.000Z",
-      "2026-12-15T07:00:00.000Z",
-      "2026-12-15T07:15:00.000Z",
-      "2026-12-15T07:30:00.000Z",
-      "2026-12-15T07:45:00.000Z",
-      "2026-12-15T08:00:00.000Z",
-      "2026-12-15T08:15:00.000Z",
-      "2026-12-15T08:30:00.000Z",
-      "2026-12-15T08:45:00.000Z",
-      "2026-12-15T09:00:00.000Z",
+    expect(day(calendar, "2026-12-15").slots).toEqual([
+      { startsAt: "2026-12-15T06:00:00.000Z", endsAt: "2026-12-15T15:00:00.000Z", status: "free" },
     ]);
   });
 
@@ -167,8 +155,9 @@ describe("GET /event-types/{id}/slots", () => {
     expect(starts(calendar, "2026-12-15")[0]).toBe("2026-12-15T06:00:00.000Z");
   });
 
-  it("keeps today in the window as an empty day after 21:00 Moscow time", async () => {
-    const calendar = await slotCalendar({ now: "2026-12-14T18:30:00.000Z" });
+  it("keeps today in the window as an empty day after 18:00 Moscow time", async () => {
+    // 18:30 МСК.
+    const calendar = await slotCalendar({ now: "2026-12-14T15:30:00.000Z" });
 
     expect(calendar.days).toHaveLength(14);
     expect(calendar.days[0]).toEqual({ date: "2026-12-14", slots: [] });
