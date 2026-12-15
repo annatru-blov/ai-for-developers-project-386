@@ -19,8 +19,6 @@ export const ajvOptions: FastifyServerOptions["ajv"] = {
     (ajv) => {
       // The contract's schemas sit under `components` of the OpenAPI document.
       ajv.addKeyword({ keyword: "components" });
-      // OpenAPI integer formats are informational: minimum and maximum check the range.
-      ajv.addFormat("int32", true);
       return ajv;
     },
   ],
@@ -40,7 +38,7 @@ export function registerValidation(app: FastifyInstance) {
 
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     if (error.validation) {
-      return reply.code(400).send(validationError(error.validation.flatMap(fieldError)));
+      return reply.code(400).send(validationError(fieldErrors(error.validation)));
     }
     if (error.code?.startsWith("FST_ERR_CTP_")) {
       return reply.code(400).send(validationError([]));
@@ -65,6 +63,15 @@ function validationError(fields: FieldError[]): ValidationError {
 }
 
 type AjvError = NonNullable<FastifyError["validation"]>[number];
+
+/** One error per field, the first Ajv reports: a fractional number also fails `int32`. */
+function fieldErrors(errors: AjvError[]): FieldError[] {
+  const byField = new Map<string, FieldError>();
+  for (const error of errors.flatMap(fieldError)) {
+    if (!byField.has(error.field)) byField.set(error.field, error);
+  }
+  return [...byField.values()];
+}
 
 function fieldError(error: AjvError): FieldError[] {
   const field =
