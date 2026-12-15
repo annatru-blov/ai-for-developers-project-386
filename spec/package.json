@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "generate": "tsp compile . && openapi-ts && openapi-typescript openapi.yaml -o ../backend/src/api/schema.gen.ts"
+    "generate": "tsp compile . && openapi-ts && openapi-typescript openapi.yaml -o ../backend/src/api/schema.gen.ts && node scripts/openapi-json.ts openapi.yaml ../backend/src/api/openapi.gen.json"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
@@ -12,6 +12,7 @@
     "@typespec/http": "1.19.0",
     "@typespec/openapi3": "1.19.0",
     "openapi-typescript": "7.13.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "yaml": "2.9.1"
   }
 }

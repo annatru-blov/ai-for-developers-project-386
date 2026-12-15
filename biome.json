@@ -17,7 +17,7 @@
       "!skills-lock.json",
       "!spec/openapi.yaml",
       "!frontend/src/api",
-      "!backend/src/api/schema.gen.ts"
+      "!backend/src/api"
     ]
   },
   "formatter": {
