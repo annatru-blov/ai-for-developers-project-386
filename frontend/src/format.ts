@@ -42,3 +42,19 @@ const ownerDay = new Intl.DateTimeFormat("ru-RU", {
 export function formatSlot(startsAt: string, endsAt: string): string {
   return `${ownerDay.format(new Date(startsAt))}, ${formatTime(startsAt)}–${formatTime(endsAt)}`;
 }
+
+const shortOwnerDay = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Moscow",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+});
+
+/** A booking as the owner scans it in a table, in Moscow time: «пн, 14 дек, 10:00–10:30». */
+export function formatShortSlot(startsAt: string, endsAt: string): string {
+  const day = shortOwnerDay
+    .formatToParts(new Date(startsAt))
+    .map((part) => (part.type === "month" ? part.value.replace(/\.$/, "") : part.value))
+    .join("");
+  return `${day}, ${formatTime(startsAt)}–${formatTime(endsAt)}`;
+}

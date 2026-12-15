@@ -5,28 +5,54 @@ export type LoadState<T> =
   | { status: "error" }
   | { status: "success"; data: T };
 
-/**
- * Runs `load` on mount and on `retry()`. Any rejection is a load error: the screens do not tell
- * network failures, 5xx and unexpected responses apart. `load` must be a stable function.
- */
-export function useLoad<T>(load: () => Promise<T>): LoadState<T> & { retry: () => void } {
-  const [state, setState] = useState<LoadState<T>>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
+export type Load<T> = LoadState<T> & {
+  /** Loads again from scratch: the old data is dropped and the state is "loading". */
+  retry: () => void;
+  /** Loads again and keeps showing the old data until the answer comes. */
+  refresh: () => void;
+  /** A refresh is in flight. */
+  refreshing: boolean;
+};
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` triggers a reload.
+/**
+ * Runs `load` on mount, on `retry()` and on `refresh()`. Any rejection is a load error: the
+ * screens do not tell network failures, 5xx and unexpected responses apart. `load` must be a
+ * stable function.
+ */
+export function useLoad<T>(load: () => Promise<T>): Load<T> {
+  const [state, setState] = useState<LoadState<T>>({ status: "loading" });
+  const [request, setRequest] = useState({ attempt: 0, keepData: false });
+  const [refreshing, setRefreshing] = useState(false);
+
   useEffect(() => {
     let active = true;
-    setState({ status: "loading" });
+    if (request.keepData) setRefreshing(true);
+    else setState({ status: "loading" });
     load().then(
-      (data) => active && setState({ status: "success", data }),
-      () => active && setState({ status: "error" }),
+      (data) => {
+        if (!active) return;
+        setState({ status: "success", data });
+        setRefreshing(false);
+      },
+      () => {
+        if (!active) return;
+        setState({ status: "error" });
+        setRefreshing(false);
+      },
     );
     return () => {
       active = false;
     };
-  }, [load, attempt]);
+  }, [load, request]);
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const retry = useCallback(
+    () => setRequest(({ attempt }) => ({ attempt: attempt + 1, keepData: false })),
+    [],
+  );
+  const refresh = useCallback(
+    () => setRequest(({ attempt }) => ({ attempt: attempt + 1, keepData: true })),
+    [],
+  );
 
-  return { ...state, retry };
+  return { ...state, retry, refresh, refreshing };
 }
