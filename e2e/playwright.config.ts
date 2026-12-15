@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  * leaks in. The frontend must be built first: `mise run e2e` depends on `build`.
  */
 
-/** Monday 14 December 2026, 08:00 МСК: "now" for the backend and the browser alike. */
+/** Monday 14 December 2026, 08:00 МСК: "now" for the backend and the browser clock alike. */
 export const appNow = "2026-12-14T05:00:00.000Z";
 
 const backendPort = 3100;
@@ -23,7 +23,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${frontendPort}`,
     locale: "ru-RU",
-    timezoneId: "Europe/Moscow",
+    // Far from Moscow, and a day behind at appNow (Sunday 21:00): the scenario proves the screens
+    // show owner time (МСК) whatever the browser's zone.
+    timezoneId: "America/Los_Angeles",
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
