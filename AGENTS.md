@@ -25,6 +25,7 @@ The toolchain is pinned in `mise.toml` (node, pnpm, hk, pitchfork). Run everythi
 ## Rules
 
 - Commits follow Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `ci:`, ...). The hk `commit-msg` hook enforces this.
+- An implementation commit references the ticket it works on in its subject, e.g. `feat: book a free slot (#23)`. GitHub turns the number into a link, so the history shows which commit did which ticket.
 - Never modify `.github/workflows/hexlet-check.yml`. It is excluded from Biome on purpose.
 - Data lives in process memory. A restart resets it.
 - Steps in `hk.pkl` call `node_modules/.bin/<tool>`, not `pnpm exec`. `pnpm exec` silently reinstalls dependencies and rewrites `pnpm-lock.yaml` while hk holds the other changes in its stash, and that breaks the commit.
