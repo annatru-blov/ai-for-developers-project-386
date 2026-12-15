@@ -1,5 +1,6 @@
 import Fastify, { type FastifyServerOptions } from "fastify";
 import type { components, operations } from "./api/schema.gen.ts";
+import { buildSlotCalendar } from "./slots.ts";
 import { createMemoryStore, type EventType, type Store } from "./store.ts";
 import { ajvOptions, contractSchema, registerValidation, trimStrings } from "./validation.ts";
 
@@ -57,6 +58,16 @@ export function buildApp({
     const eventType = store.findEventType(request.params.id);
     if (eventType === undefined) return reply.code(404).send(eventTypeNotFound);
     return eventType;
+  });
+
+  app.get<{ Params: { id: string } }>("/event-types/:id/slots", async (request, reply) => {
+    const eventType = store.findEventType(request.params.id);
+    if (eventType === undefined) return reply.code(404).send(eventTypeNotFound);
+    const bookings = store.listBookings().map((booking) => ({
+      startsAt: Date.parse(booking.startsAt),
+      endsAt: Date.parse(booking.endsAt),
+    }));
+    return buildSlotCalendar(eventType.durationMinutes, bookings, now());
   });
 
   return app;
