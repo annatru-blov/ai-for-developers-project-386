@@ -31,3 +31,21 @@ jobs:
           name: playwright-report
           path: e2e/playwright-report/
           retention-days: 7
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t call-calendar .
+      # A port other than the image default proves the app listens on $PORT.
+      - run: docker run -d --name app -e PORT=8080 -p 8080:8080 call-calendar
+      - name: Wait for the container
+        run: |
+          for _ in $(seq 30); do
+            curl -sf http://localhost:8080/api/health && exit 0
+            sleep 1
+          done
+          exit 1
+      - run: scripts/smoke.sh http://localhost:8080
+      - if: always()
+        run: docker logs app

@@ -15,12 +15,15 @@ The toolchain is pinned in `mise.toml` (node, pnpm, hk, pitchfork). Run everythi
 - one test: `pnpm --filter backend exec vitest run test/smoke.test.ts -t "<name>"` (frontend: `pnpm --filter frontend exec vitest run src/App.test.tsx -t "<name>"`)
 - dev servers, in the foreground: `mise run dev:backend` (port 3000), `mise run dev:frontend` (port 5173)
 - dev servers, in the background: `mise daemons start backend frontend`, `mise daemons ls`, `mise daemons logs <name>`, `mise daemons stop <name>`
+- Docker image: `docker build -t call-calendar .`, `docker run --rm -e PORT=8080 -p 8080:8080 call-calendar`, then `scripts/smoke.sh http://localhost:8080` (also works against the deployed URL; it creates data). CI job `docker` runs the same.
 
 ## Layout
 
 - pnpm workspace: `backend/` (Fastify 5, TS run directly via tsx), `frontend/` (Vite, React, Mantine), `e2e/` (Playwright, Chromium only), `spec/` (TypeSpec contract and generators, pinned to TypeScript 6 because `@hey-api/openapi-ts` 0.99 crashes on TypeScript 7; the rest stays on 7)
 - `backend/src/app.ts` has `buildApp()`, which tests use through `app.inject()` without opening a port. `server.ts` only calls `listen`, on `PORT` (default 3000), with the clock fixed to `APP_NOW` (an ISO instant) when it is set.
 - The Vite dev server (and `vite preview`) proxies `/api/*` to `API_TARGET` (default `http://localhost:3000`), with the `/api` prefix stripped.
+- Production (`STATIC_DIR` set, as in the Docker image): `backend/src/production.ts` has `buildProductionApp()`, one Fastify process with the contract API under `/api` and the built frontend (`frontend/dist`) with an `index.html` fallback for client routes. The image runs `node src/server.ts` (Node type stripping, no tsx) with production dependencies only.
+- Render MCP for deploys: `.mcp.json` reads the key from `RENDER_API_KEY`. Never commit a key.
 - The contract `spec/main.tsp` is the source of truth. Never edit generated code by hand: change the contract and run `mise run generate`. The SDK gets its `/api` base URL from `frontend/src/api-config.ts` (hey-api `runtimeConfigPath`).
 
 ## Rules
