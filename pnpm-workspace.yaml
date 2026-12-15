@@ -4,3 +4,5 @@ packages:
   - spec
 allowBuilds:
   esbuild: true
+minimumReleaseAgeExclude:
+  - msw@3.0.11
