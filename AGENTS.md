@@ -6,8 +6,9 @@ Booking service ("Календарь звонков"), a simplified Cal.com. The
 
 The toolchain is pinned in `mise.toml` (node, pnpm, hk, pitchfork). Run everything through mise:
 
-- `mise run install` runs `pnpm install` and `hk install --mise`. Run it explicitly: `mise install` only triggers it through the `postinstall` hook when it actually installs a tool.
-- `mise run check` runs every check: `check:generated` first, then Biome lint, `tsc`, Vitest, build. CI and the pre-push hook run the same command.
+- `mise run install` runs `pnpm install`, `hk install --mise` and `mise run e2e:install` (downloads headless Chromium for Playwright). Run it explicitly: `mise install` only triggers it through the `postinstall` hook when it actually installs a tool.
+- `mise run check` runs every check: `check:generated` first, then Biome lint, `tsc`, Vitest, build and the browser scenario (`e2e`). CI and the pre-push hook run the same command. It needs the Playwright browser from `mise run install`.
+- `mise run e2e` builds the frontend and runs the one Playwright scenario (`e2e/`) in headless Chromium. It starts its own backend on port 3100 (`APP_NOW` fixed to Monday 08:00 МСК, `TZ=UTC`) and `vite preview` on port 4174 with `API_TARGET` pointing at it, so running dev servers are not touched. No API mocking, no reset endpoint, `workers: 1`. On a Linux machine without the browser's system libraries, run `e2e/node_modules/.bin/playwright install-deps chromium` once (needs sudo).
 - `mise run generate` regenerates `spec/openapi.yaml`, the frontend SDK (`frontend/src/api/`) and backend types (`backend/src/api/schema.gen.ts`) from `spec/main.tsp`. `check:generated` reruns it and fails on any diff or untracked file.
 - `mise run lint` and `mise run format` run Biome (check, or apply fixes)
 - `mise run typecheck`, `mise run test`, `mise run build`
@@ -17,9 +18,9 @@ The toolchain is pinned in `mise.toml` (node, pnpm, hk, pitchfork). Run everythi
 
 ## Layout
 
-- pnpm workspace: `backend/` (Fastify 5, TS run directly via tsx), `frontend/` (Vite, React, Mantine), `spec/` (TypeSpec contract and generators, pinned to TypeScript 6 because `@hey-api/openapi-ts` 0.99 crashes on TypeScript 7; the rest stays on 7)
-- `backend/src/app.ts` has `buildApp()`, which tests use through `app.inject()` without opening a port. `server.ts` only calls `listen`.
-- The Vite dev server proxies `/api/*` to `http://localhost:3000/*`, with the `/api` prefix stripped.
+- pnpm workspace: `backend/` (Fastify 5, TS run directly via tsx), `frontend/` (Vite, React, Mantine), `e2e/` (Playwright, Chromium only), `spec/` (TypeSpec contract and generators, pinned to TypeScript 6 because `@hey-api/openapi-ts` 0.99 crashes on TypeScript 7; the rest stays on 7)
+- `backend/src/app.ts` has `buildApp()`, which tests use through `app.inject()` without opening a port. `server.ts` only calls `listen`, on `PORT` (default 3000), with the clock fixed to `APP_NOW` (an ISO instant) when it is set.
+- The Vite dev server (and `vite preview`) proxies `/api/*` to `API_TARGET` (default `http://localhost:3000`), with the `/api` prefix stripped.
 - The contract `spec/main.tsp` is the source of truth. Never edit generated code by hand: change the contract and run `mise run generate`. The SDK gets its `/api` base URL from `frontend/src/api-config.ts` (hey-api `runtimeConfigPath`).
 
 ## Rules

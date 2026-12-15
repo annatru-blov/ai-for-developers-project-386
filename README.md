@@ -69,7 +69,7 @@
 - TypeSpec → OpenAPI 3
 - Backend: Node.js, TypeScript, Fastify
 - Frontend: React, Vite, TypeScript, SDK из `@hey-api/openapi-ts`
-- Тесты: Vitest
+- Тесты: Vitest (API и компоненты), один браузерный сценарий на Playwright (Chromium)
 - Линтер и форматтер: Biome; git-хуки: hk
 - Окружение и задачи: [mise](https://mise.jdx.dev) (версии зафиксированы в `mise.toml`)
 
@@ -81,7 +81,7 @@
 git clone https://github.com/annatru-blov/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
 mise trust
-mise install   # инструменты + pnpm install + git-хуки
+mise install   # инструменты + pnpm install + git-хуки + Chromium для браузерного сценария
 ```
 
 ## Использование
@@ -90,12 +90,15 @@ mise install   # инструменты + pnpm install + git-хуки
 mise run dev:backend    # API на http://localhost:3000 (GET /health)
 mise run dev:frontend   # интерфейс на http://localhost:5173
 mise run generate       # перегенерировать OpenAPI, SDK и типы бэкенда из контракта
-mise run check          # сгенерированный код, линтер, проверка типов, тесты, сборка — то же, что в CI
+mise run e2e            # браузерный сценарий: Админка → запись гостя → бронирование в Админке
+mise run check          # сгенерированный код, линтер, проверка типов, тесты, сборка и браузерный сценарий — то же, что в pre-push и CI
 ```
 
 После запуска данных нет: создайте тип встречи в http://localhost:5173/admin, затем запишитесь на него в http://localhost:5173/book.
 
 Серверы можно запустить в фоне: `mise daemons start backend frontend` (остановка — `mise daemons stop <имя>`).
+Браузерный сценарий (`e2e/`) сам поднимает настоящий бэкенд на порту 3100 и собранный фронтенд (`vite preview`) на порту 4174, ответы API не подменяются; запущенные dev-серверы он не трогает. Если Chromium не запускается из-за системных библиотек Linux, один раз выполните `e2e/node_modules/.bin/playwright install-deps chromium` (нужен sudo).
+
 Правила для агентов и формат коммитов — в [AGENTS.md](AGENTS.md).
 
 ---
