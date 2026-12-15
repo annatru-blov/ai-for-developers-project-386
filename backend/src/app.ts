@@ -12,6 +12,8 @@ type CreateEventTypeBody =
 type SlotNotOfferedError = components["schemas"]["SlotNotOfferedError"];
 type SlotConflictError = components["schemas"]["SlotConflictError"];
 type CreateBookingBody = operations["createBooking"]["requestBody"]["content"]["application/json"];
+type ListUpcomingBookingsResponse =
+  operations["listUpcomingBookings"]["responses"][200]["content"]["application/json"];
 
 export type AppOptions = FastifyServerOptions & {
   /** The clock: current time in milliseconds since the epoch. Tests pass a frozen one. */
@@ -72,6 +74,15 @@ export function buildApp({
     }));
     return buildSlotCalendar(eventType.durationMinutes, bookings, now());
   });
+
+  app.get(
+    "/bookings",
+    async (): Promise<ListUpcomingBookingsResponse> =>
+      store
+        .listBookings()
+        .filter((booking) => Date.parse(booking.endsAt) > now())
+        .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
+  );
 
   app.post<{ Body: CreateBookingBody }>(
     "/bookings",
